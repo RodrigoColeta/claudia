@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <title>Tour 360° — Espaço gourmet</title>
-<meta property="og:title" content="Tour 360° — Espaço gourmet"><meta property="og:description" content="Arraste para olhar em volta e toque nos círculos para andar."><meta property="og:image" content="https://rodrigocoleta.github.io/claudia-360/gourmet/capa.jpg"><meta property="og:type" content="website">
+<meta property="og:title" content="Tour 360° — Espaço gourmet"><meta property="og:description" content="Arraste para olhar em volta e toque nos círculos para andar."><meta property="og:image" content="https://tour.coletaengenharia.com/claudia/gourmet/capa.jpg"><meta property="og:type" content="website">
 
 <meta name="claude:search" content="Passeio virtual 360 graus de um espaço gourmet com churrasqueira, mesa de jantar, painel de pedra, ripado de madeira e jacuzzi. A pessoa arrasta para olhar em volta, aproxima com zoom e pode deixar a vista girando sozinha. Visualizador panorâmico em tela cheia, no estilo de tour imobiliário.">
 <style>
@@ -26,9 +26,12 @@ html,body{margin:0;height:100%;background:#111;color:var(--ink);font:15px/1.4 "H
 #hint{position:fixed;bottom:76px;left:50%;transform:translateX(-50%);padding:8px 14px;border-radius:99px;background:#000a;font-size:13px;transition:opacity .8s;pointer-events:none;white-space:nowrap}
 #load{position:fixed;inset:0;display:grid;place-items:center;background:#111;font-size:15px;transition:opacity .6s}
 @media (max-width:900px),(hover:none) and (pointer:coarse){#bar,#top{display:none}#hint{bottom:24px}}
+#back{position:fixed;top:14px;left:14px;z-index:30;display:inline-flex;align-items:center;gap:6px;padding:8px 14px 8px 10px;border-radius:99px;background:rgba(247,244,238,.94);color:#2F2E2A;font:500 13px system-ui,-apple-system,"Segoe UI",sans-serif;text-decoration:none;box-shadow:0 2px 10px #0003}#back svg{width:16px;height:16px}#top{left:200px!important}
 </style>
 </head>
 <body>
+<a id="back" href="../"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 6l-6 6 6 6"/></svg>Todos os ambientes</a>
+
 <div id="load">Carregando o passeio 360°… <span id="pct"></span></div>
 <div id="v"></div>
 <div id="top"><h1>Espaço gourmet</h1></div>
