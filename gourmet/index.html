@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>Tour 360° — Espaço gourmet</title>
+<meta property="og:title" content="Tour 360° — Espaço gourmet"><meta property="og:description" content="Arraste para olhar em volta e toque nos círculos para andar."><meta property="og:image" content="https://sistomize.github.io/claudia-360/gourmet/capa.jpg"><meta property="og:type" content="website">
+
+<meta name="claude:search" content="Passeio virtual 360 graus de um espaço gourmet com churrasqueira, mesa de jantar, painel de pedra, ripado de madeira e jacuzzi. A pessoa arrasta para olhar em volta, aproxima com zoom e pode deixar a vista girando sozinha. Visualizador panorâmico em tela cheia, no estilo de tour imobiliário.">
+<style>
+:root{color-scheme:dark;--ink:#f4f1ec;--acc:#c8955f}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#111;color:var(--ink);font:15px/1.4 "Hanken Grotesk",system-ui,sans-serif;overflow:hidden}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#v{position:fixed;inset:0;touch-action:none;cursor:grab}
+#v:active{cursor:grabbing}
+#top{position:fixed;top:14px;left:16px;right:16px;display:flex;justify-content:space-between;align-items:center;gap:12px;pointer-events:none}
+#top h1{margin:0;font-size:17px;font-weight:600;text-shadow:0 1px 6px #000a}
+#top h1 small{display:inline-block;margin-left:8px;padding:2px 8px;border-radius:99px;background:#0008;font-size:12px;font-weight:500;color:#ddd}
+#bar{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);display:flex;gap:6px;padding:6px;border-radius:99px;background:#0009;backdrop-filter:blur(8px)}
+#bar button{min-height:40px;padding:0 16px;border:0;border-radius:99px;background:transparent;color:var(--ink);font:inherit;cursor:pointer}
+#bar button:hover{background:#ffffff1a}
+#bar button.on{background:var(--acc);color:#1a120a}
+#bar button:disabled{opacity:.4;cursor:default}
+#bar button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+#hint{position:fixed;bottom:76px;left:50%;transform:translateX(-50%);padding:8px 14px;border-radius:99px;background:#000a;font-size:13px;transition:opacity .8s;pointer-events:none;white-space:nowrap}
+#load{position:fixed;inset:0;display:grid;place-items:center;background:#111;font-size:15px;transition:opacity .6s}
+@media (max-width:900px),(hover:none) and (pointer:coarse){#bar,#top{display:none}#hint{bottom:24px}}
+</style>
+</head>
+<body>
+<div id="load">Carregando o passeio 360°… <span id="pct"></span></div>
+<div id="v"></div>
+<div id="top"><h1>Espaço gourmet</h1></div>
+<div id="bar">
+  <button id="bRender" class="on">Render</button>
+  <button id="bModel">Modelagem</button>
+  <button id="bSpin">Girar sozinho</button>
+  <button id="bFull">Tela cheia</button>
+</div>
+<div id="hint">Arraste para olhar em volta · role ou faça pinça para aproximar</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+const IMGS={render:"Gourmet_render_v2.jpg", model:"Gourmet_modelagem_v3.jpg"};
+const el=document.getElementById('v');
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+el.appendChild(renderer.domElement);
+const scene=new THREE.Scene();
+const cam=new THREE.PerspectiveCamera(75,1,1,1100);
+const geo=new THREE.SphereGeometry(500,96,64); geo.scale(-1,1,1);
+const mat=new THREE.MeshBasicMaterial({transparent:true,opacity:1});
+scene.add(new THREE.Mesh(geo,mat));
+let lon=180, lat=0, fov=75, spin=false, down=false, px=0, py=0, plon=0, plat=0, pinch=0;
+const loader=new THREE.TextureLoader();
+function load(key){
+  const url=IMGS[key]; if(!url) return;
+  loader.load(url,t=>{t.encoding=THREE.sRGBEncoding;t.anisotropy=renderer.capabilities.getMaxAnisotropy();
+    if(mat.map) mat.map.dispose(); mat.map=t; mat.needsUpdate=true;
+    const l=document.getElementById('load'); l.style.opacity=0; setTimeout(()=>l.remove(),700);},
+    e=>{if(e.total) document.getElementById('pct').textContent=Math.round(e.loaded/e.total*100)+'%';});
+}
+renderer.outputEncoding=THREE.sRGBEncoding;
+function size(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix();}
+addEventListener('resize',size); size();
+el.addEventListener('pointerdown',e=>{down=true;px=e.clientX;py=e.clientY;plon=lon;plat=lat;el.setPointerCapture(e.pointerId);hide();});
+el.addEventListener('pointermove',e=>{if(!down||pinch)return;const k=fov/innerHeight;lon=(px-e.clientX)*k+plon;lat=(e.clientY-py)*k+plat;});
+el.addEventListener('pointerup',()=>{down=false;});
+el.addEventListener('wheel',e=>{e.preventDefault();fov=Math.max(30,Math.min(100,fov+e.deltaY*0.05));},{passive:false});
+el.addEventListener('touchstart',e=>{if(e.touches.length==2){pinch=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);}},{passive:true});
+el.addEventListener('touchmove',e=>{if(e.touches.length==2&&pinch){const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);fov=Math.max(30,Math.min(100,fov*pinch/d));pinch=d;}},{passive:true});
+el.addEventListener('touchend',e=>{if(e.touches.length<2)pinch=0;});
+let hid=false; function hide(){if(hid)return;hid=true;document.getElementById('hint').style.opacity=0;}
+setTimeout(hide,7000);
+const bS=document.getElementById('bSpin'), bF=document.getElementById('bFull');
+bS.onclick=()=>{spin=!spin;bS.classList.toggle('on',spin);};
+bF.onclick=()=>{try{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>{});}catch(e){}};
+function frame(){
+  requestAnimationFrame(frame);
+  if(spin&&!down) lon+=0.2;
+  lat=Math.max(-85,Math.min(85,lat));
+  cam.fov+= (fov-cam.fov)*0.2; cam.updateProjectionMatrix();
+  const phi=THREE.MathUtils.degToRad(90-lat), th=THREE.MathUtils.degToRad(lon);
+  cam.lookAt(500*Math.sin(phi)*Math.cos(th),500*Math.cos(phi),500*Math.sin(phi)*Math.sin(th));
+  renderer.render(scene,cam);
+}
+const bR=document.getElementById('bRender'), bM=document.getElementById('bModel');
+bR.onclick=()=>{bR.classList.add('on');bM.classList.remove('on');load('render');};
+bM.onclick=()=>{bM.classList.add('on');bR.classList.remove('on');load('model');};
+load('render'); frame();
+}
+</script>
+</body>
+</html>

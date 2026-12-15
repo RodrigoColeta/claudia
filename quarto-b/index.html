@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>Tour 360° — Quarto opção B</title>
+<meta property="og:title" content="Tour 360° — Quarto · opção B"><meta property="og:description" content="Arraste para olhar em volta e toque nos círculos para andar."><meta property="og:image" content="https://sistomize.github.io/claudia-360/quarto-b/capa.jpg"><meta property="og:type" content="website">
+
+<meta name="claude:search" content="Passeio virtual 360 graus de um quarto de casal com parede verde, ripado de madeira, TV com rack e um closet de marcenaria. A pessoa arrasta para olhar em volta e toca nos círculos para andar entre o quarto e o closet. Visualizador panorâmico em tela cheia, no estilo de tour imobiliário.">
+<style>
+:root{color-scheme:dark;--ink:#f4f1ec;--acc:#c8955f}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#111;color:var(--ink);font:15px/1.4 "Hanken Grotesk",system-ui,sans-serif;overflow:hidden}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#v{position:fixed;inset:0;touch-action:none;cursor:grab}
+#v:active{cursor:grabbing}
+#fade{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .35s}
+#top{position:fixed;top:14px;left:16px;right:16px;display:flex;justify-content:space-between;align-items:center;gap:12px;pointer-events:none}
+#top h1{margin:0;font-size:17px;font-weight:600;text-shadow:0 1px 6px #000a}
+#top h1 small{display:inline-block;margin-left:8px;padding:2px 8px;border-radius:99px;background:#0008;font-size:12px;font-weight:500;color:#ddd}
+#rooms{display:flex;gap:6px;pointer-events:auto}
+#rooms button,#bar button{min-height:40px;padding:0 16px;border:0;border-radius:99px;background:#0009;color:var(--ink);font:inherit;cursor:pointer;backdrop-filter:blur(8px)}
+#rooms button.on,#bar button.on{background:var(--acc);color:#1a120a}
+#bar{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);display:flex;gap:6px;padding:6px;border-radius:99px;background:#0009;backdrop-filter:blur(8px)}
+#bar button{background:transparent}
+#bar button:disabled{opacity:.4;cursor:default}
+button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.hs{position:fixed;left:0;top:0;transform:translate(-50%,-50%);display:flex;align-items:center;gap:10px;cursor:pointer;border:0;background:none;color:var(--ink);font:inherit;padding:0}
+.hs i{width:54px;height:54px;border-radius:50%;background:#ffffffd9;display:grid;place-items:center;box-shadow:0 0 0 0 #fff8;animation:pulse 1.8s infinite}
+.hs i::after{content:"";width:14px;height:14px;border-top:3px solid #2a1d12;border-right:3px solid #2a1d12;transform:rotate(-45deg) translate(-2px,2px)}
+.hs span{padding:6px 12px;border-radius:99px;background:#000b;font-size:14px;white-space:nowrap}
+@keyframes pulse{0%{box-shadow:0 0 0 0 #fff8}70%{box-shadow:0 0 0 16px #fff0}100%{box-shadow:0 0 0 0 #fff0}}
+#hint{position:fixed;bottom:76px;left:50%;transform:translateX(-50%);padding:8px 14px;border-radius:99px;background:#000a;font-size:13px;transition:opacity .8s;pointer-events:none;white-space:nowrap}
+#load{position:fixed;inset:0;display:grid;place-items:center;background:#111;font-size:15px;transition:opacity .6s}
+@media (max-width:900px),(hover:none) and (pointer:coarse){#bar,#top{display:none}#hint{bottom:24px}.hs i{width:48px;height:48px}}
+</style>
+</head>
+<body>
+<div id="load">Carregando o passeio 360°… <span id="pct"></span></div>
+<div id="v"></div>
+<div id="hsLayer"></div>
+<div id="fade"></div>
+<div id="top"><h1>Quarto e closet — opção B</h1><div id="rooms"></div></div>
+<div id="bar">
+  <button id="bRender" disabled>Render</button>
+  <button id="bModel" class="on">Modelagem</button>
+  <button id="bSpin">Girar sozinho</button>
+  <button id="bFull">Tela cheia</button>
+</div>
+<div id="hint">Arraste para olhar em volta · toque nos círculos para andar</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+const P={
+  quarto:{name:"Quarto",render:"Porta_render.jpg",model:"Porta_modelagem.jpg",hs:[{to:"closet",lon:92.7,lat:-48,label:"Ir para o closet",arrive:18.4}]},
+  closet:{name:"Closet",render:"Armario_render.jpg",model:"Armario_modelagem.jpg",hs:[{to:"quarto",lon:-161.6,lat:-48,label:"Voltar para a porta",arrive:-87.3}]}
+};
+let cur="quarto", mode=P.quarto.render?"render":"model";
+const el=document.getElementById('v');
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2)); renderer.outputEncoding=THREE.sRGBEncoding;
+el.appendChild(renderer.domElement);
+const scene=new THREE.Scene(), cam=new THREE.PerspectiveCamera(75,1,1,1100);
+const geo=new THREE.SphereGeometry(500,96,64); geo.scale(-1,1,1);
+const mat=new THREE.MeshBasicMaterial(); scene.add(new THREE.Mesh(geo,mat));
+let lon=180, lat=0, fov=75, spin=false, down=false, px=0, py=0, plon=0, plat=0, pinch=0, busy=false;
+const loader=new THREE.TextureLoader(), cache={};
+function tex(url){return new Promise(res=>{if(cache[url])return res(cache[url]);
+  loader.load(url,t=>{t.encoding=THREE.sRGBEncoding;t.anisotropy=renderer.capabilities.getMaxAnisotropy();cache[url]=t;res(t);},
+  e=>{if(e.total)document.getElementById('pct').textContent=Math.round(e.loaded/e.total*100)+'%';});});}
+async function show(){const p=P[cur];const url=(mode==="render"&&p.render)?p.render:p.model;mat.map=await tex(url);mat.needsUpdate=true;
+  const l=document.getElementById('load'); if(l){l.style.opacity=0;setTimeout(()=>l.remove(),700);}
+  buildHS(); document.querySelectorAll('#rooms button').forEach(b=>b.classList.toggle('on',b.dataset.k===cur));
+  for(const k in P){const q=P[k];tex((mode==="render"&&q.render)?q.render:q.model);} }
+const layer=document.getElementById('hsLayer'); let hsEls=[];
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function buildHS(){layer.innerHTML=P[cur].hs.map((h,i)=>`<button class="hs" data-i="${i}"><i></i><span>${esc(h.label)}</span></button>`).join('');
+  hsEls=[...layer.querySelectorAll('.hs')]; hsEls.forEach(b=>b.onclick=()=>go(P[cur].hs[+b.dataset.i]));}
+function dir(lonV,latV){const phi=THREE.MathUtils.degToRad(90-latV),th=THREE.MathUtils.degToRad(lonV);return new THREE.Vector3(500*Math.sin(phi)*Math.cos(th),500*Math.cos(phi),500*Math.sin(phi)*Math.sin(th));}
+function anim(ms,f){return new Promise(r=>{const t0=performance.now();(function s(t){const k=Math.min(1,(t-t0)/ms);f(k*k*(3-2*k));k<1?requestAnimationFrame(s):r();})(performance.now());});}
+async function go(h){if(busy)return;busy=true;spin=false;document.getElementById('bSpin').classList.remove('on');
+  const tl=180+h.lon, l0=lon, d=((tl-l0)%360+540)%360-180, la0=lat, f0=fov;
+  await anim(600,k=>{lon=l0+d*k;lat=la0+(-5-la0)*k;});
+  const fade=document.getElementById('fade'); fade.style.opacity=.9;
+  await anim(450,k=>{fov=f0+(35-f0)*k;});
+  cur=h.to; await show(); lon=180+h.arrive; lat=0; fov=35;
+  fade.style.opacity=0; await anim(600,k=>{fov=35+(75-35)*k;}); busy=false;}
+function size(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix();}
+addEventListener('resize',size); size();
+el.addEventListener('pointerdown',e=>{down=true;px=e.clientX;py=e.clientY;plon=lon;plat=lat;el.setPointerCapture(e.pointerId);hide();});
+el.addEventListener('pointermove',e=>{if(!down||pinch||busy)return;const k=fov/innerHeight;lon=(px-e.clientX)*k+plon;lat=(e.clientY-py)*k+plat;});
+el.addEventListener('pointerup',()=>{down=false;});
+el.addEventListener('wheel',e=>{e.preventDefault();fov=Math.max(30,Math.min(100,fov+e.deltaY*0.05));},{passive:false});
+el.addEventListener('touchstart',e=>{if(e.touches.length==2)pinch=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);},{passive:true});
+el.addEventListener('touchmove',e=>{if(e.touches.length==2&&pinch){const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);fov=Math.max(30,Math.min(100,fov*pinch/d));pinch=d;}},{passive:true});
+el.addEventListener('touchend',e=>{if(e.touches.length<2)pinch=0;});
+let hid=false; function hide(){if(hid)return;hid=true;document.getElementById('hint').style.opacity=0;} setTimeout(hide,7000);
+document.getElementById('rooms').innerHTML=Object.keys(P).map(k=>`<button data-k="${k}">${esc(P[k].name)}</button>`).join('');
+document.querySelectorAll('#rooms button').forEach(b=>b.onclick=async()=>{if(b.dataset.k===cur||busy)return;cur=b.dataset.k;lon=180;lat=0;fov=75;await show();});
+const bS=document.getElementById('bSpin'),bF=document.getElementById('bFull'),bR=document.getElementById('bRender'),bM=document.getElementById('bModel');
+bS.onclick=()=>{spin=!spin;bS.classList.toggle('on',spin);};
+bF.onclick=()=>{try{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>{});}catch(e){}};
+if(P.quarto.render){bR.disabled=false;bR.classList.add('on');bM.classList.remove('on');}
+bR.onclick=()=>{if(bR.disabled)return;mode="render";bR.classList.add('on');bM.classList.remove('on');show();};
+bM.onclick=()=>{mode="model";bM.classList.add('on');bR.classList.remove('on');show();};
+const v3=new THREE.Vector3();
+function frame(){requestAnimationFrame(frame);
+  if(spin&&!down&&!busy) lon+=0.2;
+  lat=Math.max(-85,Math.min(85,lat)); cam.fov+=(fov-cam.fov)*0.25; cam.updateProjectionMatrix();
+  cam.lookAt(dir(lon,lat)); renderer.render(scene,cam);
+  P[cur].hs.forEach((h,i)=>{const b=hsEls[i]; if(!b)return; v3.copy(dir(180+h.lon,h.lat)); v3.project(cam);
+    const vis=v3.z<1&&Math.abs(v3.x)<1.2&&Math.abs(v3.y)<1.2; b.style.display=vis&&!busy?'flex':'none';
+    b.style.left=((v3.x+1)/2*innerWidth)+'px'; b.style.top=((1-v3.y)/2*innerHeight)+'px';});}
+show(); frame();
+}
+</script>
+</body>
+</html>
